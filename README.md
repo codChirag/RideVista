@@ -14,7 +14,7 @@ If this is the first deployment, set the repository's **Settings → Pages** sou
 
 The public repository intentionally does not contain the Google Maps key. To enable Google Maps on the deployed site:
 
-1. In Google Cloud, restrict the browser key by HTTP referrer to `https://codChirag.github.io/RideVista/*` and your local development origin. Restrict the key to the Maps JavaScript API.
+1. In Google Cloud, restrict the browser key by HTTP referrer to `https://codchirag.github.io/*` and your local development origin. Restrict the key to the Maps JavaScript API. The origin wildcard is intentional because browsers may omit the path from the referrer.
 2. In GitHub, open **Settings → Secrets and variables → Actions → New repository secret**.
 3. Create the secret `RIDEVISTA_GOOGLE_MAPS_API_KEY` and paste the restricted key as its value.
 4. Run the **Deploy RideVista to GitHub Pages** workflow again.
@@ -33,6 +33,7 @@ The workflow generates `config.js` during deployment. The key is never committed
 - Activity history and continue-ready ride records
 - Account area with preferences, saved places, invite, privacy, and driver onboarding states
 - Safety centre, trip support, responsive mobile navigation, and accessible controls
+- Demo Rider and Driver logins with logout, role switching, shared ride requests, driver acceptance, arrival, completion, and cross-tab synchronization
 - PHP rider, driver, admin, authentication, and fare files retained under `src/` for server deployment
 
 ## Run locally when needed
@@ -48,3 +49,14 @@ Then open `http://localhost:8080`.
 ## Backend path
 
 The original PHP flow remains in the repository under `src/`. A full production deployment would connect the frontend to a PHP API and MySQL database for authentication, live driver availability, trip state, wallet ledger, notifications, and secure payment processing. The demo uses browser storage and simulated state so it can run from GitHub Pages without exposing credentials.
+
+## Rider and Driver demo flow
+
+Use the **Rider** and **Driver** quick-login buttons on the access screen. Open the deployed site in two tabs of the same browser, sign in as Rider in one tab and Driver in the other, then:
+
+1. Sign in as Driver and choose **Go online**.
+2. Sign in as Rider in the other tab, choose a destination, and request a ride.
+3. Return to the Driver tab and accept the incoming request.
+4. The Rider tab updates to show the accepted ride. The Driver can mark arrival and complete the trip.
+
+The static demo uses `sessionStorage` for separate tab sessions and `localStorage` plus `BroadcastChannel` for same-browser communication. Different browsers or devices require the PHP/MySQL backend path; GitHub Pages cannot share mutable ride state between browsers by itself.

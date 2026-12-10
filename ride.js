@@ -21,7 +21,14 @@ const VEHICLES = [
   { type: "premium", name: "Premier", detail: "Premium cars and top drivers", icon: "✦", base: 205, rate: 34, eta: "9 min", capacity: "4" }
 ];
 
+const DEMO_ACCOUNTS = {
+  rider: { role: "rider", name: "Chirag Puthran", email: "rider@ridevista.app", password: "rider123" },
+  driver: { role: "driver", name: "Arjun Mehta", email: "driver@ridevista.app", password: "driver123" }
+};
 const state = { vehicle: "go", pickup: "Current location", destination: "", balance: read("ridevista-balance", 1250), selectedPanel: "ride" };
+let session = readSession();
+let driverOnline = read("ridevista-driver-online", false);
+const rideChannel = typeof BroadcastChannel !== "undefined" ? new BroadcastChannel("ridevista-demo") : null;
 let map;
 let mapProvider = "leaflet";
 let googleMapsReady;
@@ -34,11 +41,170 @@ const $$ = (selector) => Array.from(document.querySelectorAll(selector));
 function read(key, fallback) { try { return JSON.parse(localStorage.getItem(key)) ?? fallback; } catch { return fallback; } }
 function write(key, value) { try { localStorage.setItem(key, JSON.stringify(value)); } catch { /* Storage is optional for the demo. */ } }
 function toast(message) { const node = $("#toast"); node.textContent = message; node.classList.add("show"); clearTimeout(toast.timer); toast.timer = setTimeout(() => node.classList.remove("show"), 2800); }
+function readSession() { try { return JSON.parse(sessionStorage.getItem("ridevista-session")) || null; } catch { return null; } }
+function saveSession(user) { session = user; try { sessionStorage.setItem("ridevista-session", JSON.stringify(user)); } catch { /* Session storage is optional for the demo. */ } }
+function clearSession() { session = null; try { sessionStorage.removeItem("ridevista-session"); } catch { /* Session storage is optional for the demo. */ } }
+function initials(name) { return name.split(/\s+/).map((part) => part[0]).slice(0, 2).join("").toUpperCase(); }
+function currentRide() { return read("ridevista-current-ride", null); }
+function publishRide(ride) { write("ridevista-current-ride", ride); if (rideChannel) rideChannel.postMessage({ type: "ride-updated", ride }); renderDriverConsole(); renderRiderRide(); }
+function publishDriverOnline(value) { driverOnline = value; write("ridevista-driver-online", value); if (rideChannel) rideChannel.postMessage({ type: "driver-online", value }); renderDriverConsole(); }
 
 function coordinates(place) {
   if (PLACES[place]) return PLACES[place];
   const seed = [...place].reduce((sum, char) => sum + char.charCodeAt(0), 0);
   return [19.03 + (seed % 150) / 10000, 72.82 + (seed % 170) / 10000];
+}
+
+function showAuthGate(message = "") {
+  $("#authGate").hidden = false;
+  $("#authError").textContent = message;
+  $("#authEmail").focus();
+}
+
+function hideAuthGate() {
+  $("#authGate").hidden = true;
+  $("#authError").textContent = "";
+}
+
+function applySession() {
+  if (!session) { showAuthGate(); return; }
+  $("#profileButton").textContent = initials(session.name);
+  $("#accountAvatar").textContent = initials(session.name);
+  $("#accountName").textContent = session.name;
+  $("#accountRole").textContent = session.role === "driver" ? "Driver account" : "Rider account";
+  const isDriver = session.role === "driver";
+  $("#driverNavTab").hidden = !isDriver;
+  $("#mobileDriverNavTab").hidden = !isDriver;
+  hideAuthGate();
+  switchPanel(isDriver ? "driver" : "ride");
+  renderDriverConsole();
+  renderRiderRide();
+}
+
+function signInAs(role) {
+  const account = DEMO_ACCOUNTS[role];
+  saveSession({ role: account.role, name: account.name, email: account.email });
+  applySession();
+  toast(role === "driver" ? "Driver mode opened" : "Rider mode opened");
+}
+
+function submitLogin(event) {
+  event.preventDefault();
+  const email = $("#authEmail").value.trim().toLowerCase();
+  const password = $("#authPassword").value;
+  const account = Object.values(DEMO_ACCOUNTS).find((item) => item.email === email && item.password === password);
+  if (!account) { $("#authError").textContent = "Use the Rider or Driver demo button, or check your email and password."; return; }
+  signInAs(account.role);
+}
+
+function logout() {
+  closeRide();
+  clearSession();
+  $("#driverNavTab").hidden = true;
+  $("#mobileDriverNavTab").hidden = true;
+  showAuthGate("You have been logged out.");
+}
+
+function renderDriverConsole() {
+  if (!session || session.role !== "driver") return;
+  const statusCard = $("#driverStatusCard");
+  const empty = $("#driverEmptyState");
+  const requestCard = $("#driverRequestCard");
+  const activeCard = $("#driverActiveCard");
+  const toggle = $("#driverOnlineToggle");
+  const ride = currentRide();
+  toggle.classList.toggle("online", driverOnline);
+  toggle.setAttribute("aria-pressed", String(driverOnline));
+  $("#driverOnlineLabel").textContent = driverOnline ? "Go offline" : "Go online";
+  $("#driverStatusTitle").textContent = driverOnline ? "You are online" : "You are offline";
+  $("#driverStatusText").textContent = driverOnline ? "New rider requests will appear in this panel." : "Go online to receive rider requests.";
+  $("#driverOnlineDot").classList.toggle("online", driverOnline);
+  statusCard.classList.toggle("online", driverOnline);
+  requestCard.hidden = !(driverOnline && ride && ride.status === "requested");
+  activeCard.hidden = !(driverOnline && ride && ["accepted", "arriving"].includes(ride.status));
+  empty.hidden = requestCard.hidden === false || activeCard.hidden === false;
+  if (ride) {
+    $("#driverRequestTitle").textContent = `${ride.riderName || "Rider"} needs a ride`;
+    $("#driverPickup").textContent = ride.pickup;
+    $("#driverDrop").textContent = ride.destination;
+    $("#driverRideVehicle").textContent = ride.vehicleName;
+    $("#driverRideFare").textContent = `₹${ride.fare}`;
+    $("#driverActiveTitle").textContent = ride.status === "arriving" ? "Rider has been notified" : "Ride accepted";
+    $("#driverActiveText").textContent = ride.status === "arriving" ? "Complete the ride after the rider reaches the destination." : "Navigate to pickup and keep the rider updated.";
+    $("#driverActiveVehicle").textContent = ride.vehicleName;
+    $("#driverActiveFare").textContent = `₹${ride.fare}`;
+    $("#driverProgressButton").textContent = ride.status === "arriving" ? "Complete ride" : "I have arrived";
+  }
+}
+
+function showRideModal(kicker, title, text, assigned = false) {
+  $("#modalBackdrop").hidden = false;
+  $("#rideModal").hidden = false;
+  $("#rideModalKicker").textContent = kicker;
+  $("#rideModalTitle").textContent = title;
+  $("#rideModalText").textContent = text;
+  $("#rideStateIcon").textContent = assigned ? "✓" : "⌁";
+  $("#rideStateIcon").className = assigned ? "ride-state assigned" : "ride-state searching";
+  $("#driverMatch").hidden = !assigned;
+  $("#cancelRide").textContent = assigned ? "Close" : "Cancel request";
+  $(".ride-progress span").style.width = assigned ? "76%" : "28%";
+}
+
+function renderRiderRide() {
+  if (!session || session.role !== "rider") return;
+  const ride = currentRide();
+  if (!ride || ride.riderEmail !== session.email) return;
+  if (ride.status === "requested") {
+    showRideModal("REQUEST SENT", "Finding your driver", driverOnline ? "Your request is visible to the online driver." : "Waiting for a driver to go online.");
+  } else if (ride.status === "accepted" || ride.status === "arriving") {
+    showRideModal("DRIVER FOUND", ride.status === "arriving" ? "Your driver has arrived" : `${ride.driverName || "Your driver"} accepted`, ride.status === "arriving" ? "Meet your driver at the pickup point." : "Your driver is heading to the pickup point.", true);
+    $("#driverCallout").hidden = false;
+    toast(ride.status === "arriving" ? "Your driver has arrived" : "Your ride was accepted");
+  } else if (ride.status === "rejected") {
+    closeRide();
+    toast("The driver declined this request. Try again when another driver is online.");
+  } else if (ride.status === "completed") {
+    closeRide();
+    toast("Ride completed");
+  } else if (ride.status === "cancelled") {
+    closeRide();
+    toast("Ride request cancelled");
+  }
+}
+
+function acceptRide() {
+  const ride = currentRide();
+  if (!ride || ride.status !== "requested") return;
+  ride.status = "accepted";
+  ride.driverName = session.name;
+  ride.acceptedAt = new Date().toISOString();
+  publishRide(ride);
+  toast("Ride accepted. The rider has been notified.");
+}
+
+function declineRide() {
+  const ride = currentRide();
+  if (!ride || ride.status !== "requested") return;
+  ride.status = "rejected";
+  ride.rejectedAt = new Date().toISOString();
+  publishRide(ride);
+  toast("Ride request declined");
+}
+
+function progressRide() {
+  const ride = currentRide();
+  if (!ride || !["accepted", "arriving"].includes(ride.status)) return;
+  ride.status = ride.status === "accepted" ? "arriving" : "completed";
+  ride.updatedAt = new Date().toISOString();
+  publishRide(ride);
+  if (ride.status === "completed") toast("Ride completed");
+  else toast("Rider notified that you have arrived");
+}
+
+function handleSharedMessage(message) {
+  if (!message) return;
+  if (message.type === "ride-updated") { renderDriverConsole(); renderRiderRide(); }
+  if (message.type === "driver-online") { driverOnline = message.value; renderDriverConsole(); renderRiderRide(); }
 }
 
 function loadGoogleMaps() {
@@ -205,12 +371,17 @@ function renderTransactions() {
 }
 
 function switchPanel(name) {
+  if (name === "driver" && (!session || session.role !== "driver")) {
+    showAuthGate("Driver mode requires a Driver account.");
+    return;
+  }
   state.selectedPanel = name;
   $$(".nav-tab, .mobile-nav button").forEach((button) => button.classList.toggle("active", button.dataset.panel === name));
   $$(".panel-view").forEach((panel) => panel.classList.toggle("active", panel.dataset.panelView === name));
   $("#mobileNav").classList.remove("open");
   if (name === "activity") renderActivity();
   if (name === "wallet") { renderTransactions(); updateFare(); }
+  if (name === "driver") renderDriverConsole();
 }
 
 function addMoney(amount) {
@@ -225,16 +396,36 @@ function addMoney(amount) {
 function requestRide() {
   if (!state.destination) { toast("Add a destination before requesting a ride"); $("#dropInput").focus(); return; }
   const vehicle = VEHICLES.find((item) => item.type === state.vehicle);
-  $("#modalBackdrop").hidden = false; $("#rideModal").hidden = false;
-  $("#rideModalKicker").textContent = "MATCHING YOU WITH A DRIVER"; $("#rideModalTitle").textContent = "Finding your ride"; $("#rideModalText").textContent = `Looking for the closest ${vehicle.name} near you.`;
-  $("#rideStateIcon").textContent = "⌁"; $("#rideStateIcon").className = "ride-state searching"; $("#driverMatch").hidden = true; $("#cancelRide").textContent = "Cancel request"; $(".ride-progress span").style.width = "15%";
-  clearTimeout(rideTimer);
-  rideTimer = setTimeout(() => {
-    $("#rideModalKicker").textContent = "DRIVER FOUND"; $("#rideModalTitle").textContent = "Arjun is on the way"; $("#rideModalText").textContent = "Your driver will arrive at the pickup point in about 3 minutes."; $("#rideStateIcon").textContent = "✓"; $("#rideStateIcon").className = "ride-state assigned"; $("#driverMatch").hidden = false; $("#cancelRide").textContent = "Close"; $(".ride-progress span").style.width = "76%"; $("#driverCallout").hidden = false; toast("Ride confirmed — your driver is on the way");
-  }, 1800);
+  const km = Math.max(2.2, routeDistance(coordinates(state.pickup), coordinates(state.destination)) * 1.22);
+  const fare = Math.round(vehicle.base + km * vehicle.rate);
+  const ride = {
+    id: (crypto.randomUUID ? crypto.randomUUID() : `ride-${Date.now()}`),
+    status: "requested",
+    riderName: session?.name || "Chirag Puthran",
+    riderEmail: session?.email || "rider@ridevista.app",
+    pickup: state.pickup,
+    destination: state.destination,
+    vehicleName: vehicle.name,
+    fare,
+    requestedAt: new Date().toISOString()
+  };
+  publishRide(ride);
+  showRideModal("REQUEST SENT", "Finding your driver", driverOnline ? "Your request is visible to the online driver." : "Waiting for a driver to go online.");
+  toast(driverOnline ? "Ride request sent to the driver" : "Ride request created - waiting for a driver");
 }
 
 function closeRide() { clearTimeout(rideTimer); $("#modalBackdrop").hidden = true; $("#rideModal").hidden = true; }
+
+function cancelRideRequest() {
+  const ride = currentRide();
+  if (ride && session?.role === "rider" && ride.riderEmail === session.email && ride.status === "requested") {
+    ride.status = "cancelled";
+    ride.updatedAt = new Date().toISOString();
+    publishRide(ride);
+  }
+  closeRide();
+  toast("Ride request cancelled");
+}
 
 function locateUser() {
   if (!navigator.geolocation) { toast("Location access is not available in this browser"); return; }
@@ -250,17 +441,35 @@ function locateUser() {
 $(".desktop-nav").addEventListener("click", (event) => { const tab = event.target.closest("[data-panel]"); if (tab) switchPanel(tab.dataset.panel); });
 $("#mobileNav").addEventListener("click", (event) => { const tab = event.target.closest("[data-panel]"); if (tab) switchPanel(tab.dataset.panel); });
 $("#mobileMenu").addEventListener("click", () => $("#mobileNav").classList.toggle("open"));
+$("#profileButton").addEventListener("click", () => switchPanel("account"));
+$("#authForm").addEventListener("submit", submitLogin);
+$$('[data-demo-role]').forEach((button) => button.addEventListener("click", () => signInAs(button.dataset.demoRole)));
+$("#switchRoleButton").addEventListener("click", () => signInAs(session?.role === "driver" ? "rider" : "driver"));
+$("#logoutButton").addEventListener("click", logout);
+$("#openDriverButton").addEventListener("click", () => signInAs("driver"));
+$("#driverOnlineToggle").addEventListener("click", () => publishDriverOnline(!driverOnline));
+$("#acceptRide").addEventListener("click", acceptRide);
+$("#declineRide").addEventListener("click", declineRide);
+$("#driverProgressButton").addEventListener("click", progressRide);
 $("#vehicleList").addEventListener("click", (event) => { const card = event.target.closest("[data-type]"); if (card) { state.vehicle = card.dataset.type; renderVehicles(); updateFare(); } });
 $("#dropInput").addEventListener("input", (event) => { state.destination = event.target.value; searchPlaces(event.target.value); });
 $("#dropInput").addEventListener("focus", (event) => searchPlaces(event.target.value));
 $("#suggestions").addEventListener("click", (event) => { const button = event.target.closest("[data-place]"); if (!button) return; state.destination = button.dataset.place; $("#dropInput").value = state.destination; $("#suggestions").hidden = true; drawRoute(coordinates(state.destination)); });
 $(".quick-destinations").addEventListener("click", (event) => { const button = event.target.closest("[data-destination]"); if (!button) return; state.destination = button.dataset.destination; $("#dropInput").value = state.destination; drawRoute(coordinates(state.destination)); });
-$("#locateButton").addEventListener("click", locateUser); $("#mapLocate").addEventListener("click", locateUser); $("#requestRide").addEventListener("click", requestRide); $("#modalClose").addEventListener("click", closeRide); $("#cancelRide").addEventListener("click", () => { if ($("#cancelRide").textContent === "Close") closeRide(); else { closeRide(); toast("Ride request cancelled"); } });
+$("#locateButton").addEventListener("click", locateUser); $("#mapLocate").addEventListener("click", locateUser); $("#requestRide").addEventListener("click", requestRide); $("#modalClose").addEventListener("click", closeRide); $("#cancelRide").addEventListener("click", () => { if ($("#cancelRide").textContent === "Close") closeRide(); else cancelRideRequest(); });
 $("#paymentButton").addEventListener("click", () => { selectedPayment = selectedPayment === "wallet" ? "card" : "wallet"; $("#paymentSummary").textContent = selectedPayment === "wallet" ? `₹${state.balance.toLocaleString("en-IN")} available` : "Visa •••• 4242"; toast(selectedPayment === "wallet" ? "Wallet selected" : "Visa card selected"); });
 $("#scheduleButton").addEventListener("click", () => toast("Schedule a ride is ready for date and time selection"));
 $(".top-up-grid").addEventListener("click", (event) => { const button = event.target.closest("[data-add]"); if (button) addMoney(Number(button.dataset.add)); });
 $$('[data-toast]').forEach((button) => button.addEventListener("click", () => toast(button.dataset.toast)));
 document.addEventListener("click", (event) => { if (!event.target.closest(".route-card")) $("#suggestions").hidden = true; });
+window.addEventListener("storage", (event) => {
+  if (event.key === "ridevista-current-ride" || event.key === "ridevista-driver-online") {
+    if (event.key === "ridevista-driver-online") driverOnline = read("ridevista-driver-online", false);
+    renderDriverConsole();
+    renderRiderRide();
+  }
+});
+if (rideChannel) rideChannel.addEventListener("message", (event) => handleSharedMessage(event.data));
 
-renderVehicles(); renderActivity(); renderTransactions();
+renderVehicles(); renderActivity(); renderTransactions(); applySession();
 initMap().then(() => drawRoute(coordinates("Bandra West")));
