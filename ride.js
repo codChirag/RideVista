@@ -66,15 +66,23 @@ function hideAuthGate() {
   $("#authError").textContent = "";
 }
 
+function setRoleChrome(isDriver) {
+  $(".app-shell").classList.toggle("driver-mode", isDriver);
+  $$(".rider-only").forEach((element) => { element.hidden = isDriver; });
+  $$(".driver-only").forEach((element) => { element.hidden = !isDriver; });
+  $$(".rider-role-only").forEach((element) => { element.hidden = isDriver; });
+  $$(".driver-role-only").forEach((element) => { element.hidden = !isDriver; });
+  if (isDriver) $("#driverCallout").hidden = true;
+}
+
 function applySession() {
-  if (!session) { showAuthGate(); return; }
+  if (!session) { setRoleChrome(false); showAuthGate(); return; }
   $("#profileButton").textContent = initials(session.name);
   $("#accountAvatar").textContent = initials(session.name);
   $("#accountName").textContent = session.name;
   $("#accountRole").textContent = session.role === "driver" ? "Driver account" : "Rider account";
   const isDriver = session.role === "driver";
-  $("#driverNavTab").hidden = !isDriver;
-  $("#mobileDriverNavTab").hidden = !isDriver;
+  setRoleChrome(isDriver);
   hideAuthGate();
   switchPanel(isDriver ? "driver" : "ride");
   renderDriverConsole();
@@ -100,8 +108,7 @@ function submitLogin(event) {
 function logout() {
   closeRide();
   clearSession();
-  $("#driverNavTab").hidden = true;
-  $("#mobileDriverNavTab").hidden = true;
+  setRoleChrome(false);
   showAuthGate("You have been logged out.");
 }
 
@@ -375,6 +382,7 @@ function switchPanel(name) {
     showAuthGate("Driver mode requires a Driver account.");
     return;
   }
+  if (session?.role === "driver" && ["ride", "activity", "wallet"].includes(name)) name = "driver";
   state.selectedPanel = name;
   $$(".nav-tab, .mobile-nav button").forEach((button) => button.classList.toggle("active", button.dataset.panel === name));
   $$(".panel-view").forEach((panel) => panel.classList.toggle("active", panel.dataset.panelView === name));
@@ -447,6 +455,8 @@ $$('[data-demo-role]').forEach((button) => button.addEventListener("click", () =
 $("#switchRoleButton").addEventListener("click", () => signInAs(session?.role === "driver" ? "rider" : "driver"));
 $("#logoutButton").addEventListener("click", logout);
 $("#openDriverButton").addEventListener("click", () => signInAs("driver"));
+$("#driverSwitchRoleButton").addEventListener("click", () => signInAs("rider"));
+$("#driverLogoutButton").addEventListener("click", logout);
 $("#driverOnlineToggle").addEventListener("click", () => publishDriverOnline(!driverOnline));
 $("#acceptRide").addEventListener("click", acceptRide);
 $("#declineRide").addEventListener("click", declineRide);
