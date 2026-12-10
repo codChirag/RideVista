@@ -1,6 +1,6 @@
 # RideVista — Ride-hailing platform prototype
 
-RideVista is a polished ride-hailing product prototype with rider, driver, and operations concepts. The map supports Google Maps when a restricted browser key is supplied through GitHub Actions, with a Leaflet/OpenStreetMap fallback when no key is configured.
+RideVista is a polished ride-hailing product prototype with separate rider and driver experiences. It demonstrates the complete booking loop—from rider request to driver acceptance, arrival, and completion—with responsive layouts, multi-vehicle pricing, account switching, wallet simulation, and map-based route presentation.
 
 ## Live demo
 
@@ -9,6 +9,8 @@ After the GitHub Pages workflow completes, open:
 `https://codChirag.github.io/RideVista/`
 
 If this is the first deployment, set the repository's **Settings → Pages** source to **GitHub Actions**.
+
+The published demo is configured through GitHub Actions. When the restricted Google Maps browser key is available, the site renders Google Maps; Leaflet/OpenStreetMap remains a deliberate fallback for local development or deployments without the secret.
 
 ## Optional Google Maps setup
 
@@ -33,7 +35,9 @@ The workflow generates `config.js` during deployment. The key is never committed
 - Activity history and continue-ready ride records
 - Account area with preferences, saved places, invite, privacy, and driver onboarding states
 - Safety centre, trip support, responsive mobile navigation, and accessible controls
+- Separate Rider and Driver shells: Rider keeps Ride, Activity, Wallet, and Account; Driver keeps the Driver console and Account with driver-specific options
 - Demo Rider and Driver logins with logout, role switching, shared ride requests, driver acceptance, arrival, completion, and cross-tab synchronization
+- Driver availability toggle, incoming request card, accept/decline actions, arrival updates, and completion state
 - PHP rider, driver, admin, authentication, and fare files retained under `src/` for server deployment
 
 ## Run locally when needed
