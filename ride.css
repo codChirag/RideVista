@@ -3,3 +3,55 @@
 @media(max-width:980px){.topbar{padding:0 23px;gap:20px}.workspace{grid-template-columns:370px 1fr}.side-panel{padding:24px 20px}.page-width{width:auto}}
 @media(max-width:720px){body{overflow:auto}.topbar{height:63px;flex-basis:63px}.desktop-nav,.help-button{display:none}.mobile-menu{display:grid}.mobile-nav{position:fixed;top:63px;right:14px;left:14px;z-index:15;display:grid;grid-template-columns:repeat(4,1fr);gap:3px;padding:7px;background:#fff;border:1px solid var(--line);border-radius:9px;box-shadow:var(--shadow);opacity:0;pointer-events:none;transform:translateY(-8px);transition:.2s}.mobile-nav.open{opacity:1;pointer-events:auto;transform:translateY(0)}.mobile-nav button{padding:9px 4px;color:var(--muted);background:transparent;border-radius:6px;font-size:10px}.mobile-nav button:hover{color:var(--ink);background:var(--soft)}.workspace{display:flex;flex-direction:column}.side-panel{order:2;overflow:visible;padding:22px 18px 34px;border-right:0}.map-panel{order:1;height:48vh;min-height:350px}.map-overlay{top:15px;left:15px}.map-actions{top:15px;right:15px}.map-legend{right:15px;bottom:15px}.driver-callout{right:15px;bottom:60px}.panel-heading h1{font-size:27px}.quick-destinations{margin-bottom:20px}.vehicle-list{grid-template-columns:1fr 1fr}.vehicle-card{padding:9px}.vehicle-card:last-child{grid-column:span 2}.fare-summary{padding-top:17px}.ride-modal{padding:26px 20px}.wallet-card strong{font-size:28px}}
  .positive{color:var(--accent)}.vehicle-marker{display:grid!important;place-items:center;width:31px!important;height:31px!important;margin:0!important;color:#fff;background:#176b45;border:3px solid rgba(255,255,255,.95);border-radius:50%;box-shadow:0 5px 14px rgba(23,107,69,.25);font-size:14px}.vehicle-marker.moto{background:#936c3c}.vehicle-marker.auto{background:#d69929}.vehicle-marker.xl{background:#476579}.vehicle-marker.premium{background:#252b35}.vehicle-marker span{display:block;line-height:1}.vehicle-marker::after{content:"";position:absolute;bottom:-5px;width:7px;height:7px;background:inherit;clip-path:polygon(0 0,100% 0,50% 100%)}
+
+/* Mobile product layout: the map becomes the hero, and the booking surface flows below it. */
+@media (max-width:720px){
+  html{min-height:100%;background:var(--bg)}
+  body{min-width:320px;min-height:100%;overflow-x:hidden;overflow-y:auto;-webkit-tap-highlight-color:transparent}
+  .app-shell{height:auto;min-height:100vh;min-height:100dvh}
+  .topbar{position:sticky;top:0;height:63px;flex:0 0 63px;padding-left:max(18px,env(safe-area-inset-left));padding-right:max(18px,env(safe-area-inset-right));gap:12px}
+  .brand{font-size:17px}
+  .top-actions{gap:8px}
+  .workspace{display:flex;flex:0 0 auto;flex-direction:column;min-height:0}
+  .map-panel{order:1;flex:0 0 auto;width:100%;height:50svh;min-height:320px;max-height:520px}
+  .side-panel{order:2;flex:0 0 auto;width:100%;min-width:0;overflow:visible;padding:22px max(18px,env(safe-area-inset-right)) 38px max(18px,env(safe-area-inset-left));border-right:0}
+  .panel-heading{margin-bottom:19px}
+  .panel-heading h1{font-size:27px}
+  .route-card{padding:14px 13px 9px}
+  .route-line input{min-height:30px;font-size:14px}
+  .quick-destinations{grid-template-columns:repeat(4,minmax(0,1fr));gap:7px;margin:12px 0 21px}
+  .quick-destinations button{min-height:62px;padding:8px 3px}
+  .vehicle-list{grid-template-columns:1fr 1fr;gap:8px}
+  .vehicle-card{min-width:0;padding:10px 8px;gap:7px}
+  .vehicle-info{min-width:0}
+  .vehicle-info strong,.vehicle-info small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .vehicle-price{flex:0 0 auto}
+  .ride-options{grid-template-columns:1fr 1fr}
+  .ride-options button{min-height:62px;padding:10px 9px;gap:7px}
+  .ride-options button>span:first-child{flex:0 0 26px}
+  .ride-options b{display:none}
+  .fare-summary{padding-top:18px}
+  .primary-button{min-height:50px}
+  .safety-strip{margin-top:15px}
+  .mobile-nav{top:63px;left:max(14px,env(safe-area-inset-left));right:max(14px,env(safe-area-inset-right))}
+  .map-overlay{max-width:calc(100% - 82px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .map-overlay small{display:none}
+  .map-actions{top:15px;right:max(15px,env(safe-area-inset-right))}
+  .map-legend{right:15px;bottom:15px}
+  .driver-callout{right:15px;bottom:59px;max-width:calc(100% - 30px)}
+  .driver-callout>div{min-width:0}
+  .driver-callout strong,.driver-callout small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .ride-modal{max-height:calc(100dvh - 32px);overflow:auto}
+  .toast{bottom:max(18px,env(safe-area-inset-bottom));max-width:calc(100% - 32px);text-align:center}
+}
+@media (max-width:430px){
+  .quick-destinations{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .vehicle-list{grid-template-columns:1fr}
+  .vehicle-card:last-child{grid-column:auto}
+  .ride-options{grid-template-columns:1fr}
+  .ride-options b{display:block}
+  .fare-summary{align-items:flex-start;flex-direction:column;gap:5px}
+  .fare-summary small{text-align:left}
+  .map-legend{display:none}
+  .driver-callout{left:15px;right:15px}
+}

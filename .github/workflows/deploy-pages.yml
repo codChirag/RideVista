@@ -26,9 +26,14 @@ jobs:
       - name: Configure Pages
         uses: actions/configure-pages@v5
       - name: Prepare static demo
+        env:
+          RIDEVISTA_GOOGLE_MAPS_API_KEY: ${{ secrets.RIDEVISTA_GOOGLE_MAPS_API_KEY }}
         run: |
           mkdir site
-          cp index.html ride.css ride.js site/
+          cp index.html ride.css ride.js config.js site/
+          if [ -n "$RIDEVISTA_GOOGLE_MAPS_API_KEY" ]; then
+            printf 'window.RIDEVISTA_CONFIG = { mapProvider: "google", googleMapsApiKey: "%s" };\n' "$RIDEVISTA_GOOGLE_MAPS_API_KEY" > site/config.js
+          fi
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v3
         with:

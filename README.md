@@ -1,6 +1,6 @@
 # RideVista — Ride-hailing platform prototype
 
-RideVista is a polished ride-hailing product prototype with rider, driver, and operations concepts. The GitHub Pages demo focuses on the visible product experience and uses Leaflet with OpenStreetMap tiles so the map works without a paid API key.
+RideVista is a polished ride-hailing product prototype with rider, driver, and operations concepts. The map supports Google Maps when a restricted browser key is supplied through GitHub Actions, with a Leaflet/OpenStreetMap fallback when no key is configured.
 
 ## Live demo
 
@@ -10,9 +10,20 @@ After the GitHub Pages workflow completes, open:
 
 If this is the first deployment, set the repository's **Settings → Pages** source to **GitHub Actions**.
 
+## Optional Google Maps setup
+
+The public repository intentionally does not contain the Google Maps key. To enable Google Maps on the deployed site:
+
+1. In Google Cloud, restrict the browser key by HTTP referrer to `https://codChirag.github.io/RideVista/*` and your local development origin. Restrict the key to the Maps JavaScript API.
+2. In GitHub, open **Settings → Secrets and variables → Actions → New repository secret**.
+3. Create the secret `RIDEVISTA_GOOGLE_MAPS_API_KEY` and paste the restricted key as its value.
+4. Run the **Deploy RideVista to GitHub Pages** workflow again.
+
+The workflow generates `config.js` during deployment. The key is never committed to the repository. If the secret is absent or Google Maps fails to load, the app automatically uses the backup Leaflet map.
+
 ## Demo capabilities
 
-- Map with live-looking nearby vehicle markers and route drawing
+- Map with live-looking nearby vehicle markers and route drawing (Google Maps or Leaflet fallback)
 - Pickup and destination search with saved destination shortcuts
 - Geolocation button with graceful permission fallback
 - Multiple vehicle types including Go, Comfort, Auto, Moto, XL, and Premier
