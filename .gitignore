@@ -1,5 +1,6 @@
 # Ignore config with credentials
 src/config/db.php
+config.local.js
 
 # Ignore system files
 *.log

@@ -10,6 +10,8 @@ const PLACES = {
   Thane: [19.2183, 72.9781]
 };
 
+const MAP_CONFIG = Object.assign({ mapProvider: "leaflet", googleMapsApiKey: "" }, window.RIDEVISTA_CONFIG || {});
+
 const VEHICLES = [
   { type: "go", name: "RideVista Go", detail: "Affordable everyday rides", icon: "🚗", base: 72, rate: 14, eta: "3 min", capacity: "4" },
   { type: "comfort", name: "Comfort", detail: "Newer cars with extra space", icon: "🚘", base: 105, rate: 18, eta: "5 min", capacity: "4" },
@@ -21,6 +23,8 @@ const VEHICLES = [
 
 const state = { vehicle: "go", pickup: "Current location", destination: "", balance: read("ridevista-balance", 1250), selectedPanel: "ride" };
 let map;
+let mapProvider = "leaflet";
+let googleMapsReady;
 let routeLayer;
 let driverMarkers = [];
 let rideTimer;
@@ -37,18 +41,65 @@ function coordinates(place) {
   return [19.03 + (seed % 150) / 10000, 72.82 + (seed % 170) / 10000];
 }
 
-function initMap() {
+function loadGoogleMaps() {
+  if (window.google?.maps) return Promise.resolve();
+  if (googleMapsReady) return googleMapsReady;
+  googleMapsReady = new Promise((resolve, reject) => {
+    const callbackName = `rideVistaGoogleMaps_${Date.now()}`;
+    window[callbackName] = () => { delete window[callbackName]; resolve(); };
+    const script = document.createElement("script");
+    script.src = `https://maps.googleapis.com/maps/api/js?key=${encodeURIComponent(MAP_CONFIG.googleMapsApiKey)}&v=weekly&loading=async&callback=${callbackName}`;
+    script.async = true;
+    script.defer = true;
+    script.onerror = () => { delete window[callbackName]; reject(new Error("Google Maps failed to load")); };
+    document.head.appendChild(script);
+  });
+  return googleMapsReady;
+}
+
+function handleMapClick(point) {
+  state.destination = "Pinned location";
+  $("#dropInput").value = state.destination;
+  drawRoute(point);
+  toast("Destination pinned on the map");
+}
+
+function initLeafletMap() {
+  mapProvider = "leaflet";
   map = L.map("map", { zoomControl: false, attributionControl: true }).setView(PLACES["Current location"], 12.8);
   L.control.zoom({ position: "bottomleft" }).addTo(map);
   L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, attribution: "© OpenStreetMap contributors" }).addTo(map);
   renderDrivers();
-  map.on("click", (event) => {
-    const point = [event.latlng.lat, event.latlng.lng];
-    state.destination = "Pinned location";
-    $("#dropInput").value = state.destination;
-    drawRoute(point);
-    toast("Destination pinned on the map");
+  map.on("click", (event) => handleMapClick([event.latlng.lat, event.latlng.lng]));
+}
+
+function initGoogleMap() {
+  mapProvider = "google";
+  map = new google.maps.Map($("#map"), {
+    center: { lat: PLACES["Current location"][0], lng: PLACES["Current location"][1] },
+    zoom: 12,
+    mapTypeControl: false,
+    streetViewControl: false,
+    fullscreenControl: false,
+    clickableIcons: false,
+    gestureHandling: "greedy",
+    styles: [{ featureType: "poi", stylers: [{ visibility: "off" }] }]
   });
+  renderDrivers();
+  map.addListener("click", (event) => handleMapClick([event.latLng.lat(), event.latLng.lng()]));
+}
+
+async function initMap() {
+  if (MAP_CONFIG.mapProvider === "google" && MAP_CONFIG.googleMapsApiKey) {
+    try {
+      await loadGoogleMaps();
+      initGoogleMap();
+      return;
+    } catch {
+      toast("Google Maps was unavailable - using the backup map");
+    }
+  }
+  initLeafletMap();
 }
 
 function markerIcon(vehicle, active = false) {
@@ -56,12 +107,24 @@ function markerIcon(vehicle, active = false) {
 }
 
 function renderDrivers() {
-  const center = PLACES["Current location"];
   const samples = [
     [19.082, 72.870, "go"], [19.068, 72.853, "comfort"], [19.095, 72.890, "auto"],
     [19.052, 72.887, "moto"], [19.111, 72.872, "xl"], [19.035, 72.848, "premium"],
     [19.102, 72.914, "go"], [19.012, 72.839, "auto"]
   ];
+  if (mapProvider === "google") {
+    samples.forEach(([lat, lng, type]) => {
+      const vehicle = VEHICLES.find((item) => item.type === type);
+      const marker = new google.maps.Marker({
+        position: { lat, lng },
+        map,
+        title: `${vehicle.name} · ${vehicle.eta}`,
+        label: { text: vehicle.icon, fontSize: "15px" }
+      });
+      driverMarkers.push(marker);
+    });
+    return;
+  }
   samples.forEach(([lat, lng, type]) => {
     const vehicle = VEHICLES.find((item) => item.type === type);
     const marker = L.marker([lat, lng], { icon: markerIcon(vehicle) }).addTo(map);
@@ -80,9 +143,20 @@ function routeDistance(from, to) {
 function drawRoute(destination = coordinates(state.destination || "Bandra West")) {
   const start = coordinates(state.pickup);
   const route = [start, [(start[0] + destination[0]) / 2 + .009, (start[1] + destination[1]) / 2 - .006], destination];
-  if (routeLayer) map.removeLayer(routeLayer);
-  routeLayer = L.polyline(route, { color: "#176b45", weight: 5, opacity: .9, lineCap: "round", lineJoin: "round" }).addTo(map);
-  map.fitBounds(routeLayer.getBounds(), { padding: [75, 75] });
+  if (routeLayer) {
+    if (mapProvider === "google") routeLayer.setMap(null);
+    else map.removeLayer(routeLayer);
+  }
+  if (mapProvider === "google") {
+    const path = route.map(([lat, lng]) => ({ lat, lng }));
+    routeLayer = new google.maps.Polyline({ path, geodesic: true, strokeColor: "#176b45", strokeOpacity: .9, strokeWeight: 5, map });
+    const bounds = new google.maps.LatLngBounds();
+    path.forEach((point) => bounds.extend(point));
+    map.fitBounds(bounds, 75);
+  } else {
+    routeLayer = L.polyline(route, { color: "#176b45", weight: 5, opacity: .9, lineCap: "round", lineJoin: "round" }).addTo(map);
+    map.fitBounds(routeLayer.getBounds(), { padding: [75, 75] });
+  }
   const km = Math.max(2.2, routeDistance(start, destination) * 1.22);
   updateFare(km);
 }
@@ -164,7 +238,13 @@ function closeRide() { clearTimeout(rideTimer); $("#modalBackdrop").hidden = tru
 
 function locateUser() {
   if (!navigator.geolocation) { toast("Location access is not available in this browser"); return; }
-  navigator.geolocation.getCurrentPosition((position) => { const point = [position.coords.latitude, position.coords.longitude]; map.setView(point, 14); state.pickup = "Current location"; toast("Map centred on your location"); }, () => toast("Location permission was unavailable — using Mumbai centre"));
+  navigator.geolocation.getCurrentPosition((position) => {
+    const point = [position.coords.latitude, position.coords.longitude];
+    if (mapProvider === "google") { map.setCenter({ lat: point[0], lng: point[1] }); map.setZoom(14); }
+    else map.setView(point, 14);
+    state.pickup = "Current location";
+    toast("Map centred on your location");
+  }, () => toast("Location permission was unavailable - using Mumbai centre"));
 }
 
 $(".desktop-nav").addEventListener("click", (event) => { const tab = event.target.closest("[data-panel]"); if (tab) switchPanel(tab.dataset.panel); });
@@ -182,4 +262,5 @@ $(".top-up-grid").addEventListener("click", (event) => { const button = event.ta
 $$('[data-toast]').forEach((button) => button.addEventListener("click", () => toast(button.dataset.toast)));
 document.addEventListener("click", (event) => { if (!event.target.closest(".route-card")) $("#suggestions").hidden = true; });
 
-renderVehicles(); renderActivity(); renderTransactions(); initMap(); drawRoute(coordinates("Bandra West"));
+renderVehicles(); renderActivity(); renderTransactions();
+initMap().then(() => drawRoute(coordinates("Bandra West")));
