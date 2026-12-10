@@ -31,9 +31,11 @@ jobs:
         run: |
           mkdir site
           cp index.html ride.css ride.js config.js site/
-          if [ -n "$RIDEVISTA_GOOGLE_MAPS_API_KEY" ]; then
-            printf 'window.RIDEVISTA_CONFIG = { mapProvider: "google", googleMapsApiKey: "%s" };\n' "$RIDEVISTA_GOOGLE_MAPS_API_KEY" > site/config.js
+          if [ -z "$RIDEVISTA_GOOGLE_MAPS_API_KEY" ]; then
+            echo '::error::RIDEVISTA_GOOGLE_MAPS_API_KEY is missing. Refusing to publish the Leaflet fallback over the configured Google Maps deployment.'
+            exit 1
           fi
+          printf 'window.RIDEVISTA_CONFIG = { mapProvider: "google", googleMapsApiKey: "%s" };\n' "$RIDEVISTA_GOOGLE_MAPS_API_KEY" > site/config.js
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v3
         with:
