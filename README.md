@@ -21,7 +21,7 @@ The public repository intentionally does not contain the Google Maps key. To ena
 3. Create the secret `RIDEVISTA_GOOGLE_MAPS_API_KEY` and paste the restricted key as its value.
 4. Run the **Deploy RideVista to GitHub Pages** workflow again.
 
-The workflow generates `config.js` during deployment. The key is never committed to the repository. The deployment refuses to publish when the secret is missing, so a bad push cannot silently replace a configured Google Maps build with the Leaflet fallback. Local development still uses the backup map when no key is supplied.
+The workflow generates `runtime-config.js` during deployment. The key is never committed to the repository. The deployment refuses to publish when the secret is missing, so a bad push cannot silently replace a configured Google Maps build with the Leaflet fallback. Local development still uses the backup map when no key is supplied.
 
 ## Demo capabilities
 
