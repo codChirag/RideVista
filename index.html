@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f4f7f4">
+  <meta name="description" content="RideVista — a polished ride-hailing platform prototype with maps, multi-vehicle booking, wallet and driver mode.">
+  <title>RideVista — Move with confidence</title>
+  <link rel="preconnect" href="https://unpkg.com">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIINfQ3AqYhR5p5aN7zPz4fU4kQk7FhM3V0=" crossorigin="">
+  <link rel="stylesheet" href="ride.css">
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <a class="brand" href="#ride" aria-label="RideVista home"><span class="brand-mark">R</span><span>RideVista</span></a>
+      <nav class="desktop-nav" aria-label="Main navigation">
+        <button class="nav-tab active" data-panel="ride">Ride</button>
+        <button class="nav-tab" data-panel="activity">Activity</button>
+        <button class="nav-tab" data-panel="wallet">Wallet</button>
+        <button class="nav-tab" data-panel="account">Account</button>
+      </nav>
+      <div class="top-actions"><button class="help-button" data-toast="Safety and support are available from your ride panel.">Support</button><button class="profile-chip" id="profileButton" aria-label="Open profile">CP</button><button class="mobile-menu" id="mobileMenu" aria-label="Open navigation"><span></span><span></span><span></span></button></div>
+    </header>
+    <div class="mobile-nav" id="mobileNav"><button data-panel="ride">Ride</button><button data-panel="activity">Activity</button><button data-panel="wallet">Wallet</button><button data-panel="account">Account</button></div>
+
+    <main class="workspace">
+      <aside class="side-panel">
+        <section class="panel-view active" id="panel-ride" data-panel-view="ride">
+          <div class="panel-heading"><div><p class="kicker">GOOD AFTERNOON, CHIRAG</p><h1>Where are you going?</h1></div><span class="status-dot" title="Service online"></span></div>
+          <div class="route-card">
+            <div class="route-line"><span class="route-dot pickup-dot"></span><input id="pickupInput" value="Current location" aria-label="Pickup location" autocomplete="off"><button class="locate-button" id="locateButton" aria-label="Use current location">◎</button></div>
+            <div class="route-stem"></div>
+            <div class="route-line"><span class="route-dot drop-dot"></span><input id="dropInput" placeholder="Where to?" aria-label="Destination" autocomplete="off"></div>
+            <div class="suggestions" id="suggestions" hidden></div>
+          </div>
+          <div class="quick-destinations"><button data-destination="Bandra West"><span>⌂</span><small>Home</small></button><button data-destination="Mumbai Airport"><span>✈</span><small>Airport</small></button><button data-destination="Powai"><span>◈</span><small>Work</small></button><button data-destination="Gateway of India"><span>＋</span><small>Explore</small></button></div>
+          <div class="section-label"><span>Choose a ride</span><button class="text-button" data-toast="Vehicle availability updates live when a backend is connected.">See details</button></div>
+          <div class="vehicle-list" id="vehicleList"></div>
+          <div class="ride-options"><button id="scheduleButton"><span>◷</span><span><strong>Pickup now</strong><small>Schedule for later</small></span><b>›</b></button><button id="paymentButton"><span>◉</span><span><strong>RideVista Wallet</strong><small id="paymentSummary">₹1,250 available</small></span><b>›</b></button></div>
+          <div class="fare-summary"><div><span>Estimated fare</span><strong id="fareValue">₹184 – ₹231</strong></div><small>Includes taxes · final fare may vary</small></div>
+          <button class="primary-button" id="requestRide"><span>Request ride</span><span>→</span></button>
+          <div class="safety-strip"><span>✦</span><p><strong>Safety centre</strong><small>Share your trip and get help anytime.</small></p><button data-toast="Safety toolkit opened. Share trip, emergency contacts and support are ready.">Open</button></div>
+        </section>
+
+        <section class="panel-view" id="panel-activity" data-panel-view="activity"><div class="panel-heading"><div><p class="kicker">YOUR TRIPS</p><h1>Activity</h1></div></div><div class="activity-tabs"><button class="active">Upcoming</button><button>Past rides</button></div><div id="activityList" class="activity-list"></div></section>
+
+        <section class="panel-view" id="panel-wallet" data-panel-view="wallet"><div class="panel-heading"><div><p class="kicker">RIDEVISTA PAY</p><h1>Wallet</h1></div></div><div class="wallet-card"><div><span>Available balance</span><strong id="walletBalance">₹1,250</strong></div><span class="wallet-chip">● Secure balance</span></div><div class="section-label"><span>Add money</span><span class="muted">Instant top-up</span></div><div class="top-up-grid"><button data-add="200">+ ₹200</button><button data-add="500">+ ₹500</button><button data-add="1000">+ ₹1,000</button></div><div class="section-label"><span>Payment methods</span><button class="text-button" data-toast="Payment method management is ready for a secure provider integration.">Manage</button></div><div class="payment-methods"><button class="method active"><span class="method-icon upi">UPI</span><span><strong>RideVista Wallet</strong><small>Default payment method</small></span><i>✓</i></button><button class="method"><span class="method-icon card-icon">▰</span><span><strong>•••• 4242</strong><small>Visa debit card</small></span><i>›</i></button></div><div class="section-label"><span>Recent transactions</span></div><div class="transactions" id="transactions"></div></section>
+
+        <section class="panel-view" id="panel-account" data-panel-view="account"><div class="panel-heading"><div><p class="kicker">RIDEVISTA PROFILE</p><h1>Account</h1></div></div><div class="account-card"><span class="account-avatar">CP</span><div><h2>Chirag Puthran</h2><p>Member since 2026</p></div><button data-toast="Profile editing is ready for a backend connection.">Edit</button></div><div class="account-menu"><button data-toast="Ride preferences opened."><span>⚙</span><span><strong>Ride preferences</strong><small>Set your default vehicle and payment</small></span><b>›</b></button><button data-toast="Saved places opened."><span>⌖</span><span><strong>Saved places</strong><small>Home, work and favourite places</small></span><b>›</b></button><button data-toast="Invite friends opened."><span>♧</span><span><strong>Invite friends</strong><small>Share RideVista and earn credits</small></span><b>›</b></button><button data-toast="Privacy and security opened."><span>◉</span><span><strong>Privacy &amp; security</strong><small>Manage your account protection</small></span><b>›</b></button></div><div class="driver-promo"><span>✦</span><div><strong>Drive with RideVista</strong><small>Earn on your own schedule.</small></div><button data-toast="Driver onboarding opened.">Learn more</button></div></section>
+      </aside>
+
+      <section class="map-panel" aria-label="Map and nearby rides"><div id="map"></div><div class="map-overlay top-left"><span class="live-pulse"></span> Live driver map <small>Updated just now</small></div><div class="map-actions"><button id="mapLocate" aria-label="Center map on current location">◎</button><button data-toast="Map layers opened.">⌗</button></div><div class="map-legend"><span><i class="legend-dot car"></i>Cars</span><span><i class="legend-dot moto"></i>Motos</span><span><i class="legend-dot auto"></i>Autos</span></div><div class="driver-callout" id="driverCallout" hidden><span class="driver-photo">AR</span><div><strong>Arjun is on the way</strong><small>White sedan · MH 01 AB 2488</small></div><span class="eta">3 min</span></div></section>
+    </main>
+
+    <div class="modal-backdrop" id="modalBackdrop" hidden></div>
+    <section class="ride-modal" id="rideModal" hidden aria-live="polite"><button class="modal-close" id="modalClose">×</button><div class="ride-state searching" id="rideStateIcon">⌁</div><p class="kicker" id="rideModalKicker">MATCHING YOU WITH A DRIVER</p><h2 id="rideModalTitle">Finding your ride</h2><p id="rideModalText">Looking for the closest available driver.</p><div class="driver-match" id="driverMatch" hidden><span class="driver-photo large">AR</span><div><strong>Arjun Mehta</strong><small>4.92 ★ · 2,184 trips</small></div><span class="car-label">White sedan</span></div><div class="ride-progress"><span></span></div><button class="secondary-button" id="cancelRide">Cancel request</button></section>
+    <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  </div>
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+  <script src="ride.js"></script>
+</body>
+</html>
